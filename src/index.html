@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>区块链众筹系统</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f0f2f5; padding: 20px; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        .header { display: flex; justify-content: space-between; align-items: center; padding: 20px 0; border-bottom: 2px solid #e8e8e8; flex-wrap: wrap; gap: 10px; }
+        .header h1 { color: #1a1a2e; }
+        .wallet-btn { padding: 10px 24px; background: #4a6cf7; color: white; border: none; border-radius: 8px; font-size: 16px; cursor: pointer; }
+        .wallet-btn:hover { background: #3a5cdb; }
+        .wallet-address { font-size: 14px; color: #666; background: #f0f0f0; padding: 8px 16px; border-radius: 20px; }
+        .tabs { display: flex; gap: 10px; margin: 20px 0; flex-wrap: wrap; }
+        .tab-btn { padding: 10px 24px; border: none; border-radius: 8px; font-size: 16px; cursor: pointer; background: #e8e8e8; }
+        .tab-btn.active { background: #4a6cf7; color: white; }
+        .content { background: white; border-radius: 12px; padding: 24px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+        .project-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+        .project-card { border: 1px solid #e8e8e8; border-radius: 12px; padding: 20px; transition: 0.3s; }
+        .project-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.1); }
+        .project-card h3 { color: #1a1a2e; margin-bottom: 8px; }
+        .project-card .desc { color: #666; font-size: 14px; margin-bottom: 12px; word-break: break-all; }
+        .project-card .progress { background: #e8e8e8; border-radius: 10px; height: 8px; margin: 12px 0; overflow: hidden; }
+        .project-card .progress-bar { height: 100%; background: #4a6cf7; border-radius: 10px; transition: width 0.5s; }
+        .project-card .info { font-size: 14px; color: #666; line-height: 1.8; }
+        .project-card .info span { font-weight: 600; color: #1a1a2e; }
+        .project-card .status { display: inline-block; padding: 4px 12px; border-radius: 20px; font-size: 12px; margin-top: 8px; }
+        .status.active { background: #e6f7e6; color: #2e7d32; }
+        .status.ended-success { background: #e3f2fd; color: #0d47a1; }
+        .status.ended-fail { background: #fce4ec; color: #c62828; }
+        .btn { padding: 8px 20px; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; }
+        .btn-primary { background: #4a6cf7; color: white; }
+        .btn-primary:hover { background: #3a5cdb; }
+        .btn-success { background: #2e7d32; color: white; }
+        .btn-success:hover { background: #1b5e20; }
+        .btn-danger { background: #c62828; color: white; }
+        .btn-danger:hover { background: #b71c1c; }
+        .form-group { margin-bottom: 16px; }
+        .form-group label { display: block; margin-bottom: 4px; font-weight: 600; font-size: 14px; color: #333; }
+        .form-group input, .form-group textarea { width: 100%; padding: 10px 12px; border: 1px solid #d0d0d0; border-radius: 6px; font-size: 14px; }
+        .form-group textarea { resize: vertical; min-height: 80px; }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .donate-area { display: flex; gap: 10px; margin-top: 12px; align-items: center; flex-wrap: wrap; }
+        .donate-area input { flex: 1; padding: 8px 12px; border: 1px solid #d0d0d0; border-radius: 6px; font-size: 14px; min-width: 100px; }
+        .empty { text-align: center; color: #999; padding: 40px; }
+        .donors-list { margin-top: 12px; font-size: 13px; color: #666; max-height: 80px; overflow-y: auto; }
+        .donors-list span { display: inline-block; background: #f0f2f5; padding: 2px 10px; border-radius: 12px; margin: 2px 4px 2px 0; }
+        .action-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+        .hidden { display: none; }
+        .toast { position: fixed; bottom: 20px; right: 20px; background: #333; color: white; padding: 16px 24px; border-radius: 8px; max-width: 400px; z-index: 999; }
+        .toast.success { background: #2e7d32; }
+        .toast.error { background: #c62828; }
+        .toast.info { background: #0d47a1; }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <div class="container">
+            <div class="header">
+                <h1>🚀 区块链众筹系统</h1>
+                <div>
+                    <span id="walletDisplay" class="wallet-address">未连接</span>
+                    <button id="connectBtn" class="wallet-btn">连接钱包</button>
+                </div>
+            </div>
+            <div class="tabs">
+                <button id="tabProjects" class="tab-btn active">📋 所有项目</button>
+                <button id="tabCreate" class="tab-btn">✨ 创建项目</button>
+            </div>
+            <div class="content">
+                <div id="createPanel" class="hidden">
+                    <h2 style="margin-bottom:20px;">创建新众筹项目</h2>
+                    <div class="form-group">
+                        <label>项目名称</label>
+                        <input id="projectName" placeholder="输入项目名称" />
+                    </div>
+                    <div class="form-group">
+                        <label>项目描述</label>
+                        <textarea id="projectDesc" placeholder="详细描述您的项目"></textarea>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>筹款目标 (ETH)</label>
+                            <input type="number" id="projectTarget" placeholder="0" />
+                        </div>
+                        <div class="form-group">
+                            <label>筹款天数</label>
+                            <input type="number" id="projectDays" placeholder="7" />
+                        </div>
+                    </div>
+                    <button id="createBtn" class="btn btn-primary">创建项目</button>
+                    <p id="createMsg" style="margin-top:12px;color:#2e7d32;"></p>
+                </div>
+                <div id="projectsPanel">
+                    <div id="projectList" class="project-grid">
+                        <div class="empty">连接钱包后加载项目...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/ethers.min.js"></script>
+    <script>
+        // ============================================================
+        // 直接用 JSON-RPC + 固定私钥，绕过 MetaMask
+        // ============================================================
+
+        const CONTRACT_ADDRESS = '0x5FbDB2315678afecb367f032d93F642f64180aa3';
+        const RPC_URL = 'http://localhost:8545';
+        // Hardhat 默认第一个账户的私钥
+        const PRIVATE_KEY = '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80';
+
+        const ABI = [
+            "function getProjectsCount() view returns (uint256)",
+            "function getProject(uint256) view returns (uint256,address,string,string,uint256,uint256,uint256,bool,bool,uint256)",
+            "function getDonors(uint256) view returns (address[])",
+            "function getTimeRemaining(uint256) view returns (int256)",
+            "function createProject(string,string,uint256,uint256) returns (uint256)",
+            "function donate(uint256) payable",
+            "function endProject(uint256)",
+            "function refund(uint256)",
+            "function withdraw(uint256)"
+        ];
+
+        // ---------- 全局状态 ----------
+        let account = '';
+        let signer = null;
+        let contract = null;
+        let projects = [];
+
+        // ---------- DOM ----------
+        const walletDisplay = document.getElementById('walletDisplay');
+        const connectBtn = document.getElementById('connectBtn');
+        const tabProjects = document.getElementById('tabProjects');
+        const tabCreate = document.getElementById('tabCreate');
+        const projectsPanel = document.getElementById('projectsPanel');
+        const createPanel = document.getElementById('createPanel');
+        const projectList = document.getElementById('projectList');
+        const createBtn = document.getElementById('createBtn');
+        const createMsg = document.getElementById('createMsg');
+
+        // ---------- 工具 ----------
+        function formatEth(wei) {
+            if (!wei) return '0.000';
+            return parseFloat(ethers.formatEther(wei)).toFixed(3);
+        }
+
+        function formatTime(seconds) {
+            if (seconds <= 0) return '已结束';
+            const d = Math.floor(seconds / 86400);
+            const h = Math.floor((seconds % 86400) / 3600);
+            return d + '天' + h + '小时';
+        }
+
+        function showToast(msg, type) {
+            const div = document.createElement('div');
+            div.className = 'toast ' + (type || 'info');
+            div.textContent = msg;
+            document.body.appendChild(div);
+            setTimeout(() => div.remove(), 3000);
+        }
+
+        // ---------- 连接钱包 ----------
+        async function connectWallet() {
+            try {
+                const provider = new ethers.JsonRpcProvider(RPC_URL);
+                signer = new ethers.Wallet(PRIVATE_KEY, provider);
+                account = await signer.getAddress();
+                contract = new ethers.Contract(CONTRACT_ADDRESS, ABI, signer);
+
+                walletDisplay.textContent = account.slice(0, 6) + '...' + account.slice(-4);
+                connectBtn.textContent = '已连接 (直接RPC)';
+                showToast('✅ 连接成功 (直接RPC)', 'success');
+                await loadProjects();
+            } catch (e) {
+                console.error('连接失败', e);
+                showToast('❌ 连接失败: ' + e.message, 'error');
+            }
+        }
+
+        // ---------- 加载项目 ----------
+        async function loadProjects() {
+            if (!contract) {
+                projectList.innerHTML = '<div class="empty">请先连接</div>';
+                return;
+            }
+            projectList.innerHTML = '<div class="empty">加载中...</div>';
+            try {
+                const count = await contract.getProjectsCount();
+                const list = [];
+                for (let i = 0; i < count; i++) {
+                    const p = await contract.getProject(i);
+                    const donors = await contract.getDonors(i);
+                    const timeRemaining = await contract.getTimeRemaining(i);
+                    list.push({
+                        id: Number(p[0]),
+                        owner: p[1],
+                        name: p[2],
+                        description: p[3],
+                        target: p[4],
+                        raised: p[5],
+                        deadline: Number(p[6]),
+                        ended: p[7],
+                        success: p[8],
+                        donorCount: Number(p[9]),
+                        donors: donors,
+                        timeRemaining: Number(timeRemaining)
+                    });
+                }
+                projects = list;
+                renderProjects();
+            } catch (e) {
+                console.error('加载项目失败', e);
+                projectList.innerHTML = '<div class="empty">❌ 加载失败: ' + e.message + '</div>';
+            }
+        }
+
+        // ---------- 渲染项目 ----------
+        function renderProjects() {
+            if (projects.length === 0) {
+                projectList.innerHTML = '<div class="empty">暂无项目，创建一个吧！</div>';
+                return;
+            }
+            let html = '';
+            for (const p of projects) {
+                const progress = p.target > 0 ? Math.min((Number(p.raised) / Number(p.target)) * 100, 100) : 0;
+                const statusClass = p.ended ? (p.success ? 'ended-success' : 'ended-fail') : 'active';
+                const statusText = p.ended ? (p.success ? '已成功' : '已失败') : '进行中';
+                html += `
+                    <div class="project-card">
+                        <h3>${p.name}</h3>
+                        <div class="desc">${p.description || '无描述'}</div>
+                        <div class="progress"><div class="progress-bar" style="width:${progress}%"></div></div>
+                        <div class="info">
+                            <div>已筹: <span>${formatEth(p.raised)}</span> ETH / 目标: <span>${formatEth(p.target)}</span> ETH</div>
+                            <div>捐赠人数: <span>${p.donorCount}</span></div>
+                            <div>${p.ended ? '状态: <span style="color:' + (p.success ? '#2e7d32' : '#c62828') + '">' + statusText + '</span>' : '剩余: <span>' + formatTime(p.timeRemaining) + '</span>'}</div>
+                        </div>
+                        <span class="status ${statusClass}">${statusText}</span>
+                        ${!p.ended ? `
+                            <div class="donate-area">
+                                <input type="number" id="donate_${p.id}" placeholder="ETH" step="0.001" />
+                                <button class="btn btn-primary" onclick="donate(${p.id})">捐赠</button>
+                            </div>
+                        ` : ''}
+                        <div class="action-btns">
+                            ${!p.ended ? `<button class="btn btn-success" onclick="endProject(${p.id})">结束项目</button>` : ''}
+                            ${p.ended && !p.success ? `<button class="btn btn-danger" onclick="refund(${p.id})">退款</button>` : ''}
+                            ${p.ended && p.success && p.owner.toLowerCase() === account.toLowerCase() ? `<button class="btn btn-primary" onclick="withdraw(${p.id})">提取资金</button>` : ''}
+                        </div>
+                        ${p.donors && p.donors.length > 0 ? `
+                            <div class="donors-list">💰 捐赠者: ${p.donors.slice(0,5).map(d => d.slice(0,6) + '...' + d.slice(-4)).join(' ')} ${p.donors.length > 5 ? '+'+ (p.donors.length - 5) + '人' : ''}</div>
+                        ` : ''}
+                    </div>
+                `;
+            }
+            projectList.innerHTML = html;
+        }
+
+        // ---------- 创建项目 ----------
+        async function createProject() {
+            if (!contract) { showToast('请先连接', 'error'); return; }
+            const name = document.getElementById('projectName').value.trim();
+            const desc = document.getElementById('projectDesc').value.trim();
+            const target = parseFloat(document.getElementById('projectTarget').value);
+            const days = parseInt(document.getElementById('projectDays').value);
+            if (!name || !target || !days) { showToast('请填写完整信息', 'error'); return; }
+            if (target <= 0 || days <= 0) { showToast('目标和天数必须大于0', 'error'); return; }
+
+            createBtn.disabled = true;
+            createMsg.textContent = '提交中...';
+            try {
+                const tx = await contract.createProject(
+                    name, desc,
+                    ethers.parseEther(String(target)),
+                    days
+                );
+                await tx.wait();
+                createMsg.textContent = '✅ 项目创建成功！';
+                showToast('✅ 项目创建成功！', 'success');
+                document.getElementById('projectName').value = '';
+                document.getElementById('projectDesc').value = '';
+                document.getElementById('projectTarget').value = '';
+                document.getElementById('projectDays').value = '';
+                await loadProjects();
+            } catch (e) {
+                console.error('创建失败', e);
+                createMsg.textContent = '❌ 创建失败: ' + e.message;
+                showToast('❌ 创建失败: ' + e.message, 'error');
+            }
+            createBtn.disabled = false;
+        }
+
+        // ---------- 捐赠 ----------
+        window.donate = async function(id) {
+            const input = document.getElementById('donate_' + id);
+            const amount = parseFloat(input.value);
+            if (!amount || amount <= 0) { showToast('请输入捐赠金额', 'error'); return; }
+            try {
+                const tx = await contract.donate(id, {
+                    value: ethers.parseEther(String(amount))
+                });
+                await tx.wait();
+                input.value = '';
+                await loadProjects();
+                showToast('✅ 捐赠成功！', 'success');
+            } catch (e) {
+                console.error('捐赠失败', e);
+                showToast('❌ 捐赠失败: ' + e.message, 'error');
+            }
+        };
+
+        // ---------- 结束 ----------
+        window.endProject = async function(id) {
+            if (!confirm('确定要结束该项目吗？')) return;
+            try {
+                const tx = await contract.endProject(id);
+                await tx.wait();
+                await loadProjects();
+                showToast('✅ 项目已结束！', 'success');
+            } catch (e) {
+                console.error('结束失败', e);
+                showToast('❌ 结束失败: ' + e.message, 'error');
+            }
+        };
+
+        // ---------- 退款 ----------
+        window.refund = async function(id) {
+            if (!confirm('确定要退款吗？')) return;
+            try {
+                const tx = await contract.refund(id);
+                await tx.wait();
+                await loadProjects();
+                showToast('✅ 退款成功！', 'success');
+            } catch (e) {
+                console.error('退款失败', e);
+                showToast('❌ 退款失败: ' + e.message, 'error');
+            }
+        };
+
+        // ---------- 提取 ----------
+        window.withdraw = async function(id) {
+            if (!confirm('确定要提取资金吗？')) return;
+            try {
+                const tx = await contract.withdraw(id);
+                await tx.wait();
+                await loadProjects();
+                showToast('✅ 提取成功！', 'success');
+            } catch (e) {
+                console.error('提取失败', e);
+                showToast('❌ 提取失败: ' + e.message, 'error');
+            }
+        };
+
+        // ---------- Tab ----------
+        tabProjects.addEventListener('click', function() {
+            this.classList.add('active');
+            tabCreate.classList.remove('active');
+            projectsPanel.style.display = 'block';
+            createPanel.classList.add('hidden');
+        });
+        tabCreate.addEventListener('click', function() {
+            this.classList.add('active');
+            tabProjects.classList.remove('active');
+            projectsPanel.style.display = 'none';
+            createPanel.classList.remove('hidden');
+        });
+
+        connectBtn.addEventListener('click', connectWallet);
+        createBtn.addEventListener('click', createProject);
+
+        projectsPanel.style.display = 'block';
+        createPanel.classList.add('hidden');
+        console.log('前端已启动，直接用 RPC + 私钥');
+    </script>
+</body>
+</html>

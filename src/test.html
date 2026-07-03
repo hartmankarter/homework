@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>MetaMask 连接测试</title>
+    <style>
+        body { font-family: sans-serif; padding: 20px; }
+        button { padding: 10px 20px; font-size: 16px; margin: 10px 0; }
+        #status { margin-top: 20px; white-space: pre-wrap; background: #f5f5f5; padding: 10px; border-radius: 4px; }
+    </style>
+</head>
+<body>
+    <h1>MetaMask 连接测试</h1>
+    <button id="connectBtn">连接钱包</button>
+    <button id="sendBtn" disabled>发送测试交易 (向自己转0 ETH)</button>
+    <div id="status">等待操作...</div>
+
+    <script>
+        const statusEl = document.getElementById('status');
+        const connectBtn = document.getElementById('connectBtn');
+        const sendBtn = document.getElementById('sendBtn');
+
+        let account = null;
+
+        function log(msg) {
+            statusEl.textContent += msg + '\n';
+            console.log(msg);
+        }
+
+        // 连接钱包
+        connectBtn.addEventListener('click', async () => {
+            if (!window.ethereum) {
+                log('❌ 请安装 MetaMask');
+                return;
+            }
+            try {
+                const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+                account = accounts[0];
+                log('✅ 连接成功，账户: ' + account);
+                sendBtn.disabled = false;
+            } catch (e) {
+                log('❌ 连接失败: ' + e.message);
+            }
+        });
+
+        // 发送测试交易（向自己转0 ETH）
+        sendBtn.addEventListener('click', async () => {
+            if (!account) {
+                log('❌ 请先连接钱包');
+                return;
+            }
+            try {
+                // 构造一个简单的转账交易，向自己转0 ETH
+                const txParams = {
+                    from: account,
+                    to: account,          // 自己转给自己
+                    value: '0x0',          // 0 ETH
+                    gas: '0x5208'          // 21000 gas
+                };
+                log('📤 发送交易: ' + JSON.stringify(txParams, null, 2));
+
+                const txHash = await window.ethereum.request({
+                    method: 'eth_sendTransaction',
+                    params: [txParams]
+                });
+                log('✅ 交易已发送，哈希: ' + txHash);
+
+                // 等待确认
+                let receipt = null;
+                while (!receipt) {
+                    receipt = await window.ethereum.request({
+                        method: 'eth_getTransactionReceipt',
+                        params: [txHash]
+                    });
+                    if (!receipt) {
+                        log('⏳ 等待确认...');
+                        await new Promise(r => setTimeout(r, 2000));
+                    }
+                }
+                log('✅ 交易已确认，状态: ' + (receipt.status === '0x1' ? '成功' : '失败'));
+            } catch (e) {
+                log('❌ 发送交易失败: ' + e.message);
+                console.error(e);
+            }
+        });
+    </script>
+</body>
+</html>
